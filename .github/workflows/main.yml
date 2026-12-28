@@ -20,23 +20,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract project
-        run: |
-          ARCHIVE=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
-          test -n "$ARCHIVE"
-          mkdir extracted
-          unzip -q "$ARCHIVE" -d extracted
-          PROJECT_DIR=$(find extracted -name settings.gradle.kts -printf '%h\n' | head -n 1)
-          test -n "$PROJECT_DIR"
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
-      - name: Setup Android SDK
+      - name: Setup Android
         uses: android-actions/setup-android@v3
 
-      - name: Install Android packages
-        run: |
-          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
-          yes | sdkmanager --licenses
+      - name: Install Android SDK
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Accept licenses
+        run: yes | sdkmanager --licenses
+
+      - name: Extract project
+        run: unzip -q ChessArenaAndroid-improved-source.zip -d project
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -44,12 +38,11 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build APK
-        run: |
-          gradle -p "$PROJECT_DIR" --no-daemon assembleDebug
+        run: gradle -p project/chesswork --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ChessArena-APK
-          path: extracted/**/app/build/outputs/apk/debug/*.apk
+          path: project/chesswork/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
