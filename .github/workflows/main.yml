@@ -1,6 +1,6 @@
-name: Build Chess Arena APK
+name: Chess Arena APK
 
-on:
+"on":
   workflow_dispatch:
   push:
     branches:
@@ -11,43 +11,28 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
-      - name: Find and extract project
-        shell: bash
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Extract project
         run: |
-          set -e
-
-          mkdir -p source
-
-          ARCHIVE=$(find . -maxdepth 1 -type f -name 'ChessArenaAndroid-improved-source.zip' | head -n 1)
-
-          if [ -z "$ARCHIVE" ]; then
-            echo "ERROR: ChessArenaAndroid-improved-source.zip not found"
-            ls -la
-            exit 1
-          fi
-
-          unzip -o "$ARCHIVE" -d source
-
-          if [ ! -f source/chesswork/settings.gradle.kts ]; then
-            echo "ERROR: Gradle project not found"
-            find source -maxdepth 4 -type f
-            exit 1
-          fi
+          unzip -o ChessArenaAndroid-improved-source.zip -d source
+          test -f source/chesswork/settings.gradle.kts
 
       - name: Build APK
-        shell: bash
-        run: |
-          cd source/chesswork
-          gradle --no-daemon assembleDebug
+        working-directory: source/chesswork
+        run: gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
