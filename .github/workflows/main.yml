@@ -20,23 +20,60 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
-      - name: Extract project
+      - name: Extract and locate project
+        id: extract
+        shell: bash
         run: |
-          unzip -o ChessArenaAndroid-improved-source.zip -d source
-          test -f source/chesswork/settings.gradle.kts
+          set -euo pipefail
+
+          ARCHIVE=$(find . -type f -name "ChessArenaAndroid-improved-source.zip" -not -path "./.git/*" -print -quit)
+
+          if [ -z "$ARCHIVE" ]; then
+            ARCHIVE=$(find . -type f -name "*.zip" -not -path "./.git/*" -print -quit)
+          fi
+
+          if [ -z "$ARCHIVE" ]; then
+            echo "ERROR: ZIP archive not found"
+            exit 1
+          fi
+
+          mkdir -p source
+          unzip -o "$ARCHIVE" -d source
+
+          SETTINGS=$(find source -type f -name "settings.gradle.kts" -print -quit)
+
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: settings.gradle.kts not found"
+            exit 1
+          fi
+
+          PROJECT_DIR="${SETTINGS%/settings.gradle.kts}"
+
+          if [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+            echo "ERROR: app/build.gradle.kts not found"
+            exit 1
+          fi
+
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
       - name: Build APK
-        working-directory: source/chesswork
+        working-directory: ${{ steps.extract.outputs.project_dir }}
         run: gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ChessArena-APK
-          path: source/chesswork/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ steps.extract.outputs.project_dir }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
